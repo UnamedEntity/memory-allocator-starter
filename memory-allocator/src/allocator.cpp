@@ -36,7 +36,7 @@ namespace {  // Everything in here is private to this file.
     // Hint: kAlignment is a power of two, so you can do it with + and a
     // bitwise AND with ~(kAlignment - 1). Or use / and * if that feels
     // clearer. Both are fine!
-    return n;
+    return ((n+kAlignment-1)/kAlignment)*kAlignment;
 }
 
 // ===========================================================================
@@ -87,6 +87,7 @@ struct alignas(kAlignment) BlockHeader {
 
 void reset_heap() {
     // TODO (Milestone 1): set g_heap_used back to 0. (That's still all
+    g_heap_used = 0;
     //   Milestone 2 needs: no bytes used means no blocks.)
 }
 
@@ -97,7 +98,13 @@ void* my_malloc(std::size_t size) {
     //   3. If it does not fit in what is left of g_heap, return nullptr.
     //   4. Remember where the free space starts, bump the offset, and
     //      return a pointer to the old start.
-    //
+    if (size == 0){ return nullptr;}
+    if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
+    size = align_up(size);
+    if(size > (kHeapSize - g_heap_used)){return nullptr;}
+    unsigned char *old_start = &g_heap[g_heap_used];
+    g_heap_used += size;
+    return old_start;
     // TODO (Milestone 2): add block headers and first-fit reuse.
     //   1. Walk every block from the first one. If you find a free block
     //      whose size is big enough, mark it used and return its payload.
