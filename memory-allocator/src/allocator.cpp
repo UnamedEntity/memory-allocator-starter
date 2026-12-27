@@ -78,8 +78,35 @@ struct alignas(kAlignment) BlockHeader {
 //   void*        payload_of(BlockHeader* b);       // header -> user pointer
 //   BlockHeader* header_of(void* payload);         // user pointer -> header
 // Pointer arithmetic tip: cast to unsigned char* before adding byte counts.
+BlockHeader* first_block(){
+    if (g_heap_used > 0){
+        return (BlockHeader*)g_heap;
+    }
+    else{
+        return nullptr;
+    }
+  
+}
 
-}  // namespace
+BlockHeader* next_block(BlockHeader* b){
+    unsigned char* p = (unsigned char*)b;
+    unsigned char* next = p + sizeof(BlockHeader) + b->size;
+    if(next >= &g_heap[g_heap_used]){
+        return nullptr;
+    }
+    return (BlockHeader*)next;
+}
+
+void* payload_of(BlockHeader* b){
+    return (unsigned char*)b + sizeof(BlockHeader);
+}
+
+BlockHeader* header_of(void* payload){
+    return (BlockHeader*)((unsigned char*)payload - sizeof(BlockHeader));
+}
+
+}// namespace
+
 
 // ===========================================================================
 // Public functions
@@ -92,38 +119,42 @@ void reset_heap() {
 }
 
 void* my_malloc(std::size_t size) {
-    // TODO (Milestone 1): bump allocator.
-    //   1. If size is 0, return nullptr.
-    //   2. Round size up with align_up.
-    //   3. If it does not fit in what is left of g_heap, return nullptr.
-    //   4. Remember where the free space starts, bump the offset, and
-    //      return a pointer to the old start.
-    if (size == 0){ return nullptr;}
-    if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
-    size = align_up(size);
-    if(size > (kHeapSize - g_heap_used)){return nullptr;}
-    unsigned char *old_start = &g_heap[g_heap_used];
-    g_heap_used += size;
-    return old_start;
+    
     // TODO (Milestone 2): add block headers and first-fit reuse.
     //   1. Walk every block from the first one. If you find a free block
-    //      whose size is big enough, mark it used and return its payload.
+    //      whose size is big enough, mark it used and return its payload.****
     //   2. If none fits, make a NEW block at g_heap_used (header + payload),
     //      just like the bump allocator did, and bump g_heap_used past it.
     //      Remember to count sizeof(BlockHeader) when checking for room.
-    //
+    if (size == 0){ return nullptr;}
+    if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
+    size = align_up(size);
+    for (BlockHeader* b = first_block(); b != nullptr; b = next_block(b)){
+        if (b->size >= size && b->free){
+            b->free = false;
+            return payload_of(b);
+        }
+    }
+    if (sizeof(BlockHeader) + size > kHeapSize - g_heap_used) { return nullptr;}
+    BlockHeader* hdr = (BlockHeader*)&g_heap[g_heap_used];
+    hdr->size = size;
+    hdr->free = false;
+    g_heap_used += sizeof(BlockHeader) + size;
+    return payload_of(hdr);
     // TODO (Milestone 3): when the free block you found is much bigger than
     //   needed, SPLIT it: shrink it to the requested size and turn the
     //   leftover bytes into a new free block right after it. Only split if
     //   the leftover can hold a header plus at least kAlignment bytes.
-    (void)size;
-    return nullptr;
 }
 
 void my_free(void* ptr) {
     // TODO (Milestone 2): find the header for ptr and mark it free.
     //   Do nothing if ptr is nullptr.
-    //
+    if(ptr == nullptr){return;}
+    unsigned char* p = (unsigned char*)ptr;
+    if (p < g_heap + sizeof(BlockHeader) || p >= g_heap + g_heap_used) return;
+    header_of(ptr)->free = true;
+
     // TODO (Milestone 3): COALESCE. After freeing, merge neighbouring free
     //   blocks into one bigger block so large requests can fit again.
     //   Simplest approach: walk all blocks from the start, and whenever a
@@ -159,7 +190,10 @@ void dump_heap() {
     // TODO (Milestone 2): walk every block and print one line each, e.g.
     //   std::printf("block @%6zu  size %6zu  %s\n", offset, size,
     //               free ? "FREE" : "used");
-    std::printf("dump_heap: not implemented yet\n");
+    for (BlockHeader* b = first_block(); b != nullptr; b = next_block(b)){
+        std::printf("block @%6zu  size %6zu  %s\n", (unsigned char*)b - g_heap, b->size, b->free ? "FREE" : "used");
+    }
+    return;
 }
 
 }  // namespace mem
