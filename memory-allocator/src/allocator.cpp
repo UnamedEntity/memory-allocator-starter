@@ -119,19 +119,19 @@ void reset_heap() {
 }
 
 void* my_malloc(std::size_t size) {
-    
-    // TODO (Milestone 2): add block headers and first-fit reuse.
-    //   1. Walk every block from the first one. If you find a free block
-    //      whose size is big enough, mark it used and return its payload.****
-    //   2. If none fits, make a NEW block at g_heap_used (header + payload),
-    //      just like the bump allocator did, and bump g_heap_used past it.
-    //      Remember to count sizeof(BlockHeader) when checking for room.
+
     if (size == 0){ return nullptr;}
     if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
     size = align_up(size);
     for (BlockHeader* b = first_block(); b != nullptr; b = next_block(b)){
         if (b->size >= size && b->free){
             b->free = false;
+            if(b->size > size + sizeof(BlockHeader) + kAlignment){
+                BlockHeader* newhdr = (BlockHeader*)((unsigned char*)b + sizeof(BlockHeader) + size);
+                newhdr->size = b->size - size - sizeof(BlockHeader);
+                newhdr->free = true;
+                b->size -= newhdr->size + sizeof(BlockHeader);
+            }
             return payload_of(b);
         }
     }
@@ -141,33 +141,27 @@ void* my_malloc(std::size_t size) {
     hdr->free = false;
     g_heap_used += sizeof(BlockHeader) + size;
     return payload_of(hdr);
-    // TODO (Milestone 3): when the free block you found is much bigger than
-    //   needed, SPLIT it: shrink it to the requested size and turn the
-    //   leftover bytes into a new free block right after it. Only split if
-    //   the leftover can hold a header plus at least kAlignment bytes.
 }
 
 void my_free(void* ptr) {
-    // TODO (Milestone 2): find the header for ptr and mark it free.
-    //   Do nothing if ptr is nullptr.
     if(ptr == nullptr){return;}
     unsigned char* p = (unsigned char*)ptr;
     if (p < g_heap + sizeof(BlockHeader) || p >= g_heap + g_heap_used) return;
     header_of(ptr)->free = true;
-
-    // TODO (Milestone 3): COALESCE. After freeing, merge neighbouring free
-    //   blocks into one bigger block so large requests can fit again.
-    //   Simplest approach: walk all blocks from the start, and whenever a
-    //   free block is followed by another free block, absorb the next one
-    //   (size += sizeof(BlockHeader) + next->size) and check again.
+    
+    for (BlockHeader* b = first_block(); b != nullptr;){
+        if((unsigned char*)b + b->size + sizeof(BlockHeader) - g_heap == g_heap_used){break;}
+        if(b->free && next_block(b)->free){
+            b->size += next_block(b)->size + sizeof(BlockHeader);
+        }
+        else{
+            b = next_block(b);
+        }
+    }
     (void)ptr;
 }
 
 void* my_calloc(std::size_t count, std::size_t size) {
-    // TODO (Milestone 4):
-    //   1. Return nullptr if count * size would overflow.
-    //      Hint: if size != 0 and count > SIZE_MAX / size, it overflows.
-    //   2. my_malloc the total and fill it with zeros (std::memset).
     (void)count;
     (void)size;
     return nullptr;
@@ -187,9 +181,6 @@ void* my_realloc(void* ptr, std::size_t new_size) {
 }
 
 void dump_heap() {
-    // TODO (Milestone 2): walk every block and print one line each, e.g.
-    //   std::printf("block @%6zu  size %6zu  %s\n", offset, size,
-    //               free ? "FREE" : "used");
     for (BlockHeader* b = first_block(); b != nullptr; b = next_block(b)){
         std::printf("block @%6zu  size %6zu  %s\n", (unsigned char*)b - g_heap, b->size, b->free ? "FREE" : "used");
     }
