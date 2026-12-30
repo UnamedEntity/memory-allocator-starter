@@ -119,7 +119,6 @@ void reset_heap() {
 }
 
 void* my_malloc(std::size_t size) {
-
     if (size == 0){ return nullptr;}
     if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
     size = align_up(size);
@@ -162,9 +161,17 @@ void my_free(void* ptr) {
 }
 
 void* my_calloc(std::size_t count, std::size_t size) {
-    (void)count;
-    (void)size;
-    return nullptr;
+    if(size == 0){
+        return nullptr;
+    }
+    if (count > SIZE_MAX/size){
+        return nullptr;
+    }
+    void* mem = my_malloc(size*count);
+    if(mem != nullptr){
+        std::memset(mem,0,header_of(mem)->size);
+    }
+    return mem;
 }
 
 void* my_realloc(void* ptr, std::size_t new_size) {
@@ -175,9 +182,24 @@ void* my_realloc(void* ptr, std::size_t new_size) {
     //   - otherwise: my_malloc a new block, std::memcpy the OLD payload
     //     size, my_free the old block, return the new pointer.
     //     If my_malloc fails, return nullptr and leave ptr untouched.
-    (void)ptr;
-    (void)new_size;
-    return nullptr;
+    if (ptr == nullptr){
+        return my_malloc(new_size);
+    }
+    else if (new_size == 0){
+        my_free(ptr);
+        return nullptr;
+    }
+    if(header_of(ptr)->size >= new_size){
+        return ptr;
+    }
+    void* mem = my_malloc(new_size);
+    if (mem == nullptr){
+        return nullptr;
+    }
+    std::memcpy(mem,ptr,header_of(ptr)->size);
+    my_free(ptr);
+    return mem;
+   
 }
 
 void dump_heap() {
