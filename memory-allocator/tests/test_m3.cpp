@@ -64,4 +64,20 @@ TEST(whole_heap_usable_after_freeing_everything) {
     CHECK(my_malloc(kHeapSize / 2) != nullptr);
 }
 
+TEST(freed_space_at_end_joins_untouched_space) {
+    void* guard = my_malloc(16);
+    void* p = my_malloc(kHeapSize / 2);
+    REQUIRE(guard && p);
+    my_free(p);
+    // Too big for p's old block or the untouched space alone.
+    CHECK(my_malloc(kHeapSize / 4 * 3) == p);
+}
+
+TEST(empty_heap_can_be_allocated_in_full) {
+    void* p = my_malloc(100);
+    REQUIRE(p != nullptr);
+    my_free(p);
+    CHECK(my_malloc(kHeapSize - 16) == p);  // everything except one header
+}
+
 int main() { return run_all_tests(); }

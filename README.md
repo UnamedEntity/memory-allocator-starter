@@ -81,7 +81,7 @@ header and payload sizes to the current address.
   free block that is big enough. If it has enough space left over, split it.
   If no free block fits, add a new block at the end of the used area.
 - **Freeing:** mark the block free, then walk the heap and merge adjacent free
-  blocks.
+  blocks. If the last block is free, return it to the untouched space.
 - **Reallocating:** return the same pointer if the block is already big enough.
   Otherwise, allocate a new block, copy the data and free the old one.
 

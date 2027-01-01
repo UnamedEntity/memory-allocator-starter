@@ -1,5 +1,4 @@
-// main.cpp: a playground. Change anything you like here and run:
-//     cmake --build build && ./build/playground
+
 #include <cstdio>
 
 #include "allocator.h"

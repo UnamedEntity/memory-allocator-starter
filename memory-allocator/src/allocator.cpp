@@ -78,7 +78,7 @@ void reset_heap() {
 
 void* my_malloc(std::size_t size) {
     if (size == 0){ return nullptr;}
-    if (size > SIZE_MAX - kAlignment - 1){return nullptr;}
+    if (size > kHeapSize){return nullptr;}
     size = align_up(size);
     for (BlockHeader* b = first_block(); b != nullptr; b = next_block(b)){
         if (b->size >= size && b->free){
@@ -92,7 +92,9 @@ void* my_malloc(std::size_t size) {
             return payload_of(b);
         }
     }
-    if (sizeof(BlockHeader) + size > kHeapSize - g_heap_used) { return nullptr;}
+    if (sizeof(BlockHeader) + size > kHeapSize - g_heap_used) { 
+        return nullptr;
+    }
     BlockHeader* hdr = (BlockHeader*)&g_heap[g_heap_used];
     hdr->size = size;
     hdr->free = false;
@@ -101,13 +103,21 @@ void* my_malloc(std::size_t size) {
 }
 
 void my_free(void* ptr) {
-    if(ptr == nullptr){return;}
+    if(ptr == nullptr){
+        return;
+    }
     unsigned char* p = (unsigned char*)ptr;
     if (p < g_heap + sizeof(BlockHeader) || p >= g_heap + g_heap_used) return;
     header_of(ptr)->free = true;
     
     for (BlockHeader* b = first_block(); b != nullptr;){
-        if((unsigned char*)b + b->size + sizeof(BlockHeader) - g_heap == g_heap_used){break;}
+        if(next_block(b) == nullptr){
+            // Last block: if it's free, give it back to the untouched space.
+            if(b->free){
+                g_heap_used = (unsigned char*)b - g_heap;
+            }
+            break;
+        }
         if(b->free && next_block(b)->free){
             b->size += next_block(b)->size + sizeof(BlockHeader);
         }
